@@ -1,0 +1,6 @@
+[user]
+	name = Volodymyr Korzhevskyi
+	email = korzhevskyiv@gmail.com
+[core]
+	excludesfile = /Users/mishuga/.gitignore
+	autocrlf = input

@@ -1,0 +1,28 @@
+# macOS
+.DS_Store
+.AppleDouble
+
+# Secrets
+.env
+.env.*
+!.env.example
+.ssh/
+.gnupg/
+.git-credentials
+.netrc
+*.pem
+*.key
+
+# Backups
+*.bak
+*.backup
+*.swp
+
+# Local configurations
+*.private
+.zshrc.local
+
+# Temporary files
+*.log
+cache/
+tmp/
