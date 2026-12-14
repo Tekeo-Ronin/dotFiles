@@ -1,24 +1,26 @@
 # dotFiles
 
-Персональні конфігурації macOS під керуванням Git та GNU Stow.
+Personal macOS configuration files managed with Git and GNU Stow.
 
-Конфігурації зберігаються в `~/dotFiles/configs/` та підключаються до домашньої директорії через символічні посилання (symlinks).
+Configuration files are stored in `~/dotFiles/configs/` and linked to their original locations using symbolic links (symlinks).
 
-## 1. Встановлення після перевстановлення macOS
+## 1. Installation
 
-Встановити Command Line Tools:
+### Prerequisites
+
+Install Xcode Command Line Tools:
 
 ```bash
 xcode-select --install
 ```
 
-Встановити [MacPorts](https://www.macports.org/install.php) та GNU Stow:
+Install [MacPorts](https://www.macports.org/install.php) and GNU Stow:
 
 ```bash
 sudo port install stow
 ```
 
-Клонувати репозиторій та підключити конфігурації:
+### Restore configurations
 
 ```bash
 git clone https://github.com/Tekeo-Ronin/dotFiles.git ~/dotFiles
@@ -26,28 +28,166 @@ cd ~/dotFiles
 ./scripts/install.sh
 ```
 
-Необхідні програми та їхні залежності встановлюються окремо.
+Required applications and their dependencies must be installed separately. Some applications may also require additional setup to load their configuration files.
 
-Якщо виникають конфлікти, перемістити відповідні локальні файли в резервну папку та повторити встановлення.
+If Stow reports conflicts, back up the existing files, move them away from their original locations, and run the installation script again.
 
-Для можливості виконувати `git push` [налаштувати SSH](https://docs.github.com/en/authentication/connecting-to-github-with-ssh):
+### GitHub authentication
+
+[Configure SSH authentication](https://docs.github.com/en/authentication/connecting-to-github-with-ssh) to push changes to GitHub.
 
 ```bash
+cd ~/dotFiles
 git remote set-url origin git@github.com:Tekeo-Ronin/dotFiles.git
 ssh -T git@github.com
 ```
 
-## 2. Редагування конфігурацій
+## 2. Editing configurations
 
-Відкрити репозиторій:
+Open the repository in Finder:
 
 ```bash
 open ~/dotFiles
 ```
 
-Редагувати файли безпосередньо в директорії `configs/`. Повторне підключення через Stow не потрібне.
+Or in VS Code:
 
-Після редагування зберегти зміни:
+```bash
+code ~/dotFiles
+```
+
+Edit configuration files directly inside the repository. Existing symlinks allow applications to access the updated files without running Stow again.
+
+**Example: editing the Neovim configuration**
+
+```bash
+open -e ~/dotFiles/configs/nvim/.config/nvim/init.lua
+```
+
+Restart or reload the application if necessary.
+
+### Save changes
+
+```bash
+cd ~/dotFiles
+
+git status
+git diff
+git add configs/nvim/
+git diff --cached
+git commit -m "Update Neovim configuration"
+git push
+```
+
+To stage all changes instead of a specific package:
+
+```bash
+git add -A
+```
+
+## 3. Adding a new configuration
+
+Each directory inside `configs/` is a separate Stow package. Its contents must mirror the directory structure relative to the user's home directory.
+
+### Path examples
+
+| Original location            | Repository location                      |
+| ---------------------------- | ---------------------------------------- |
+| `~/.vimrc`                   | `configs/vim/.vimrc`                     |
+| `~/.tmux.conf`               | `configs/tmux/.tmux.conf`                |
+| `~/.config/nvim/init.lua`    | `configs/nvim/.config/nvim/init.lua`     |
+| `~/.config/kitty/kitty.conf` | `configs/kitty/.config/kitty/kitty.conf` |
+
+### Example: adding Neovim
+
+This example assumes that Neovim is installed and `~/.config/nvim/init.lua` already exists as a regular file. Close the application and check the configuration for sensitive data before proceeding.
+
+**1. Create a package:**
+
+```bash
+cd ~/dotFiles
+mkdir -p configs/nvim/.config/nvim
+```
+
+**2. Copy the configuration:**
+
+```bash
+cp -L ~/.config/nvim/init.lua \
+    configs/nvim/.config/nvim/
+```
+
+**3. Back up the original file:**
+
+```bash
+backup=$(mktemp -d "$HOME/nvim-backup.XXXXXX")
+cp -p ~/.config/nvim/init.lua "$backup/"
+```
+
+**4. Check for conflicts:**
+
+```bash
+stow -d configs -t "$HOME" \
+    --no-folding --adopt -nv nvim
+```
+
+**5. Link the configuration:**
+
+If the backup and simulation completed successfully:
+
+```bash
+stow -d configs -t "$HOME" \
+    --no-folding --adopt nvim
+```
+
+The `--adopt` option moves existing local files into the repository, replacing their repository counterparts, and creates symbolic links.
+
+**6. Verify the symbolic link:**
+
+```bash
+ls -l ~/.config/nvim/init.lua
+```
+
+**7. Update installation scripts:**
+
+Add `nvim` to the package list in both:
+
+- `scripts/install.sh`
+- `scripts/uninstall.sh`
+
+**8. Save changes:**
+
+```bash
+git add configs/nvim/ scripts/
+git diff --cached
+git commit -m "Add Neovim configuration"
+git push
+```
+
+When adding a file to an existing package, there is no need to update the installation scripts.
+
+## 4. Synchronization
+
+### Download changes
+
+Check that there are no uncommitted local changes, then pull:
+
+```bash
+cd ~/dotFiles
+git status
+git pull --ff-only
+```
+
+Existing symlinks will point to the updated configuration files.
+
+If new packages or files have been added, run:
+
+```bash
+./scripts/install.sh
+```
+
+New packages must be included in the installation script.
+
+### Upload changes
 
 ```bash
 cd ~/dotFiles
@@ -59,137 +199,133 @@ git commit -m "Update configurations"
 git push
 ```
 
-## 3. Додавання нової конфігурації
+## 5. Removing a configuration
 
-Кожна директорія в `configs/` — окремий пакет Stow. Усередині пакета необхідно відтворити шлях до конфігурації відносно домашньої директорії.
+**Example: removing Neovim**
 
-**Загальний принцип:**
-
-```text
-Локальний файл:
-~/<path>/<file>
-
-Файл у репозиторії:
-~/dotFiles/configs/<package>/<path>/<file>
-```
-
-Порядок дій:
-
-1. Створити директорію пакета.
-2. Скопіювати до неї конфігураційний файл, зберігаючи його шлях.
-3. Створити резервну копію локального файлу.
-4. Перевірити підключення через Stow.
-5. Підключити пакет.
-6. Додати назву пакета до `install.sh` та `uninstall.sh`.
-7. Зберегти зміни в Git.
-
-Перевірка підключення:
-
-```bash
-stow -d configs -t "$HOME" --no-folding --adopt -nv PACKAGE
-```
-
-Підключення, якщо немає конфліктів:
-
-```bash
-stow -d configs -t "$HOME" --no-folding --adopt PACKAGE
-```
-
-Замість `PACKAGE` вказати назву пакета.
-
-`--adopt` переносить актуальні локальні файли до репозиторію та створює символічні посилання.
-
-Якщо додається файл до вже наявного пакета, змінювати списки пакетів у скриптах не потрібно.
-
-## 4. Синхронізація
-
-Отримати зміни з GitHub:
+First, unlink the package:
 
 ```bash
 cd ~/dotFiles
-git pull --ff-only
+
+stow -d configs -t "$HOME" \
+    --no-folding -D nvim
 ```
 
-Якщо були додані нові файли або пакети:
+Remove the package from the repository:
+
+```bash
+git rm -r configs/nvim/
+```
+
+Remove `nvim` from the package lists in `install.sh` and `uninstall.sh`.
+
+Save changes:
+
+```bash
+git add scripts/
+git commit -m "Remove Neovim configuration"
+git push
+```
+
+## 6. Git cheat sheet
+
+| Command                          | Description                   |
+| -------------------------------- | ----------------------------- |
+| `cd ~/dotFiles`                  | Open the repository directory |
+| `open ~/dotFiles`                | Open in Finder                |
+| `code ~/dotFiles`                | Open in VS Code               |
+| `git status`                     | Check repository status       |
+| `git diff`                       | Review unstaged changes       |
+| `git add configs/nvim/`          | Stage a specific package      |
+| `git add -A`                     | Stage all changes             |
+| `git diff --cached`              | Review staged changes         |
+| `git commit -m "Update configs"` | Create a commit               |
+| `git push`                       | Upload changes                |
+| `git pull --ff-only`             | Download changes              |
+| `git log --oneline`              | View commit history           |
+| `git remote -v`                  | View remote repositories      |
+
+## 7. GNU Stow cheat sheet
+
+Run all commands from `~/dotFiles`.
+
+### Manage all packages
+
+Install configurations:
 
 ```bash
 ./scripts/install.sh
 ```
 
-## 5. Шпаргалка Git
-
-| Команда                   | Призначення                |
-| ------------------------- | -------------------------- |
-| `git status`              | Стан репозиторію           |
-| `git diff`                | Переглянути зміни          |
-| `git add -A`              | Підготувати всі зміни      |
-| `git diff --cached`       | Перевірити майбутній коміт |
-| `git commit -m "Message"` | Створити коміт             |
-| `git push`                | Завантажити зміни          |
-| `git pull --ff-only`      | Отримати зміни             |
-| `git log --oneline`       | Історія комітів            |
-
-## 6. Шпаргалка GNU Stow
-
-Усі команди виконуються з `~/dotFiles`.
-
-**Підключити всі пакети:**
-
-```bash
-./scripts/install.sh
-```
-
-**Відключити всі пакети:**
+Uninstall configurations:
 
 ```bash
 ./scripts/uninstall.sh
 ```
 
-**Підключити окремий пакет:**
+### Manage individual packages
+
+Simulate installation:
 
 ```bash
-stow -d configs -t "$HOME" --no-folding PACKAGE
+stow -d configs -t "$HOME" --no-folding -nv nvim
 ```
 
-**Відключити окремий пакет:**
+Install a package:
 
 ```bash
-stow -d configs -t "$HOME" --no-folding -D PACKAGE
+stow -d configs -t "$HOME" --no-folding nvim
 ```
 
-**Перепідключити пакет:**
+Uninstall a package:
 
 ```bash
-stow -d configs -t "$HOME" --no-folding -R PACKAGE
+stow -d configs -t "$HOME" --no-folding -D nvim
 ```
 
-**Перевірити символічне посилання:**
+Reinstall a package:
 
 ```bash
-ls -l PATH
+stow -d configs -t "$HOME" --no-folding -R nvim
 ```
 
-### Параметри Stow
+Adopt an existing local configuration:
 
-| Параметр       | Призначення                                |
-| -------------- | ------------------------------------------ |
-| `-d`           | Директорія пакетів                         |
-| `-t`           | Цільова директорія                         |
-| `-n`           | Симуляція без змін                         |
-| `-v`           | Детальний вивід                            |
-| `-D`           | Відключення                                |
-| `-R`           | Перепідключення                            |
-| `--adopt`      | Перенесення локальних файлів у репозиторій |
-| `--no-folding` | Окремі посилання на файли                  |
+```bash
+stow -d configs -t "$HOME" --no-folding --adopt nvim
+```
 
-## 7. Важливі правила
+Verify a symbolic link:
 
-- Редагувати конфігурації безпосередньо в репозиторії.
-- Не видаляти та не переміщувати репозиторій, поки посилання активні.
-- Створювати резервні копії перед перенесенням локальних файлів.
-- Не використовувати `--adopt` при відновленні конфігурацій із GitHub.
-- Перед видаленням пакета відключати його через Stow.
-- Не зберігати паролі, токени, приватні ключі та інші конфіденційні дані.
-- Перевіряти зміни перед комітом.
+```bash
+ls -l ~/.config/nvim/init.lua
+```
 
-`uninstall.sh` видаляє лише символічні посилання. Файли в репозиторії залишаються, але попередні локальні конфігурації автоматично не відновлюються.
+### Stow options
+
+| Option             | Description                                   |
+| ------------------ | --------------------------------------------- |
+| `-d`, `--dir`      | Package directory                             |
+| `-t`, `--target`   | Target directory                              |
+| `-n`, `--simulate` | Preview without making changes                |
+| `-v`, `--verbose`  | Display detailed output                       |
+| `-D`, `--delete`   | Remove symbolic links                         |
+| `-R`, `--restow`   | Recreate symbolic links                       |
+| `--adopt`          | Move existing local files into the repository |
+| `--no-folding`     | Prevent directory folding                     |
+
+## 8. Important notes
+
+- Edit configuration files directly inside the repository.
+- Do not move or delete the repository while its symlinks are active.
+- Back up existing configuration files before adopting them.
+- Always simulate Stow operations when migrating existing files.
+- Do not use `--adopt` when restoring configurations from GitHub.
+- Unlink packages before removing or renaming them.
+- Never commit passwords, tokens, private SSH keys, or other sensitive information.
+- Review changes before committing and pushing.
+
+The uninstall script removes symbolic links without deleting the configuration files stored in the repository. It does not restore previous local configurations.
+
+This repository manages configuration files, not application installations or complete macOS backups.
